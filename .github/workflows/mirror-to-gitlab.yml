@@ -21,6 +21,10 @@ on:
         required: true
       GH_SSH_KEY:
         required: true
+      TWIGPINE_IDENTITY:
+        required: false
+      TWIGPINE_UCAN:
+        required: false
 
 jobs:
   mirror:
@@ -52,3 +56,35 @@ jobs:
           # Only branches and tags: GitHub's refs/pull/* are rejected by GitLab.
           git push --prune "git@gitlab.com:${GITLAB_GROUP}/${REPO_NAME}.git" \
             "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
+
+      - name: Mirror to Twigpine (new repos only)
+        env:
+          TWIGPINE_IDENTITY: ${{ secrets.TWIGPINE_IDENTITY }}
+          TWIGPINE_UCAN: ${{ secrets.TWIGPINE_UCAN }}
+          REPO_NAME: ${{ inputs.repo_name }}
+          SOURCE: https://github.com/${{ inputs.repo_slug }}.git
+        run: |
+          set -euo pipefail
+          if [ -z "${TWIGPINE_IDENTITY:-}" ] || [ -z "${TWIGPINE_UCAN:-}" ]; then
+            echo "::warning::Twigpine secrets not set; skipping Twigpine mirror"
+            exit 0
+          fi
+          npm install -g @twigpine/cli@0.9.1 >/dev/null
+          mkdir -p ~/.twigpine
+          printf '%s\n' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
+          printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
+          chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
+          if twigpine repo list | awk '{print $1}' | grep -qx "$REPO_NAME"; then
+            echo "'$REPO_NAME' already on Twigpine; skipping"
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if twigpine mirror "$SOURCE" --description "Mirror of github.com/${{ inputs.repo_slug }}"; then
+              echo "mirrored '$REPO_NAME' to Twigpine"
+              exit 0
+            fi
+            echo "attempt $attempt failed; backing off"
+            sleep 60
+          done
+          echo "::error::Twigpine mirror failed after 3 attempts (rate limit?); re-run the workflow later"
+          exit 1
