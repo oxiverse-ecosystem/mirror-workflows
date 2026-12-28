@@ -81,7 +81,7 @@ jobs:
           printf '%s\n' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
-          DID=$(twigpine whoami | awk '/identity/{print $2}' | sed 's/^did:key://')
+          DID=$(twigpine whoami | awk '/^Short:/{print $2}')
           EXISTS=$(twigpine repo list | awk '{print $1}' | grep -cx "$REPO_NAME" || true)
           # Push the already-cloned GitHub mirror to the existing Twigpine repo.
           push_twigpine() {
