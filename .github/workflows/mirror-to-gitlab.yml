@@ -83,7 +83,7 @@ jobs:
           wc -c raw.pem
           wc -l raw.pem
           grep -o 'BEGIN [A-Z0-9 ]*KEY' raw.pem | sort -u | head -5 || true
-          awk '/-----BEGIN /{hdr=$0; inblock=1; next} /-----END /{ftr=$0; inblock=0; next} inblock{b=b $0} END{gsub(/[ \t\r]/,"",b); print hdr; for(i=1;i<=length(b);i+=64) print substr(b,i,64); print ftr}' raw.pem > identity.pem
+          awk '/-----BEGIN /{if (match($0, /-----BEGIN [^-]+-----/)) hdr=substr($0,RSTART,RLENGTH); inblock=1; next} /-----END /{if (match($0, /-----END [^-]+-----/)) ftr=substr($0,RSTART,RLENGTH); inblock=0; next} inblock{b=b $0} END{gsub(/[ \t\r]/,"",b); print hdr; for(i=1;i<=length(b);i+=64) print substr(b,i,64); print ftr}' raw.pem > identity.pem
           if grep -q 'BEGIN OPENSSH PRIVATE KEY' identity.pem; then
             ssh-keygen -p -m PKCS8 -f identity.pem >/dev/null
           elif grep -q 'BEGIN RSA PRIVATE KEY' identity.pem; then
