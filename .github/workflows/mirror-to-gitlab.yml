@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: oxiverse
+      twigpine:
+        description: "Mirror new repos to Twigpine (false for private repos)"
+        required: false
+        type: boolean
+        default: true
     secrets:
       GITLAB_MIRROR_SSH_KEY:
         required: true
@@ -58,6 +63,7 @@ jobs:
             "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
 
       - name: Mirror to Twigpine (new repos only)
+        if: inputs.twigpine
         env:
           TWIGPINE_IDENTITY: ${{ secrets.TWIGPINE_IDENTITY }}
           TWIGPINE_UCAN: ${{ secrets.TWIGPINE_UCAN }}
