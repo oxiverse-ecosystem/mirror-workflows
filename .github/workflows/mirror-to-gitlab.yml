@@ -17,7 +17,7 @@ on:
         type: string
         default: oxiverse
       twigpine:
-        description: "Mirror new repos to Twigpine (false for private repos)"
+        description: "Mirror new repos to Twigpine and keep existing ones updated (false for private repos)"
         required: false
         type: boolean
         default: true
@@ -62,35 +62,47 @@ jobs:
           git push --prune "git@gitlab.com:${GITLAB_GROUP}/${REPO_NAME}.git" \
             "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
 
-      - name: Mirror to Twigpine (new repos only)
+      - name: Sync to Twigpine (create or update)
         if: inputs.twigpine
         env:
           TWIGPINE_IDENTITY: ${{ secrets.TWIGPINE_IDENTITY }}
           TWIGPINE_UCAN: ${{ secrets.TWIGPINE_UCAN }}
           REPO_NAME: ${{ inputs.repo_name }}
-          SOURCE: https://github.com/${{ inputs.repo_slug }}.git
+          REPO_SLUG: ${{ inputs.repo_slug }}
         run: |
           set -euo pipefail
           if [ -z "${TWIGPINE_IDENTITY:-}" ] || [ -z "${TWIGPINE_UCAN:-}" ]; then
-            echo "::warning::Twigpine secrets not set; skipping Twigpine mirror"
+            echo "::warning::Twigpine secrets not set; skipping Twigpine sync"
             exit 0
           fi
+          export TWIGPINE_NODE=https://node.twigpine.com
           npm install -g @twigpine/cli@0.9.1 >/dev/null
           mkdir -p ~/.twigpine
           printf '%s\n' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
-          if twigpine repo list | awk '{print $1}' | grep -qx "$REPO_NAME"; then
-            echo "'$REPO_NAME' already on Twigpine; skipping (no updates yet)"
-            exit 0
-          fi
+          DID=$(twigpine whoami | awk '/identity/{print $2}' | sed 's/^did:key://')
+          EXISTS=$(twigpine repo list | awk '{print $1}' | grep -cx "$REPO_NAME" || true)
+          # Push the already-cloned GitHub mirror to the existing Twigpine repo.
+          push_twigpine() {
+            git --git-dir="$GITHUB_WORKSPACE/repo.git" push --prune \
+              "gitlawb://did:key:${DID}/${REPO_NAME}" \
+              "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
+          }
           # Exponential backoff: 30s, 2m, 8m between attempts.
           delays=(30 120 480)
           attempt=1
           while [ "$attempt" -le 3 ]; do
-            if twigpine mirror "$SOURCE" --description "Mirror of github.com/${{ inputs.repo_slug }}"; then
-              echo "mirrored '$REPO_NAME' to Twigpine"
-              exit 0
+            if [ "$EXISTS" = "1" ]; then
+              if push_twigpine; then
+                echo "updated '$REPO_NAME' on Twigpine"
+                exit 0
+              fi
+            else
+              if twigpine mirror "https://github.com/${REPO_SLUG}.git" --description "Mirror of github.com/${REPO_SLUG}"; then
+                echo "created '$REPO_NAME' on Twigpine"
+                exit 0
+              fi
             fi
             if [ "$attempt" -lt 3 ]; then
               wait=${delays[$((attempt-1))]}
@@ -99,5 +111,5 @@ jobs:
             fi
             attempt=$((attempt+1))
           done
-          echo "::error::Twigpine mirror failed after 3 attempts (30s/2m/8m backoff); re-run the workflow later"
+          echo "::error::Twigpine sync failed after 3 attempts (30s/2m/8m backoff); re-run the workflow later"
           exit 1
