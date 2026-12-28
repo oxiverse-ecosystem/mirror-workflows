@@ -78,7 +78,19 @@ jobs:
           export TWIGPINE_NODE=https://node.twigpine.com
           npm install -g @twigpine/cli@0.9.1 >/dev/null
           mkdir -p ~/.twigpine
-          printf '%s\n' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
+          # Secrets may carry literal 
+ / CRLF; Twigpine needs a clean PEM.
+          printf '%b' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
+          printf '
+' >> ~/.twigpine/identity.pem
+          # Twigpine identities are PKCS#8; convert OpenSSH/PKCS#1 on the fly.
+          if grep -q 'BEGIN OPENSSH PRIVATE KEY' ~/.twigpine/identity.pem; then
+            ssh-keygen -p -m PKCS8 -f ~/.twigpine/identity.pem >/dev/null
+          elif grep -q 'BEGIN RSA PRIVATE KEY' ~/.twigpine/identity.pem; then
+            openssl pkcs8 -topk8 -nocrypt -in ~/.twigpine/identity.pem -out ~/.twigpine/identity.pkcs8.pem
+            mv ~/.twigpine/identity.pkcs8.pem ~/.twigpine/identity.pem
+          fi
+          chmod 600 ~/.twigpine/identity.pem
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
           DID=$(twigpine whoami | awk '/^Short:/{print $2}')
