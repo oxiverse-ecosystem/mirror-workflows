@@ -93,6 +93,10 @@ jobs:
           chmod 600 identity.pem
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
+          openssl pkey -in identity.pem -pubout >/dev/null 2>&1 && echo "openssl parses PEM" || echo "openssl CANNOT parse PEM"
+          openssl pkey -in identity.pem -pubout 2>/dev/null | openssl pkey -pubin -text -noout 2>/dev/null | head -4
+          awk '{print NR, length($0)}' identity.pem | head -12
+          grep -nP '[^A-Za-z0-9+/=\s]' identity.pem | head -5 || true
           DID=$(twigpine whoami | awk '/^Short:/{print $2}')
           EXISTS=$(twigpine repo list | awk '{print $1}' | grep -cx "$REPO_NAME" || true)
           # Push the already-cloned GitHub mirror to the existing Twigpine repo.
