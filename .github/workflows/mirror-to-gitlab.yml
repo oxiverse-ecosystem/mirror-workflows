@@ -81,16 +81,23 @@ jobs:
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
           if twigpine repo list | awk '{print $1}' | grep -qx "$REPO_NAME"; then
-            echo "'$REPO_NAME' already on Twigpine; skipping"
+            echo "'$REPO_NAME' already on Twigpine; skipping (no updates yet)"
             exit 0
           fi
-          for attempt in 1 2 3; do
+          # Exponential backoff: 30s, 2m, 8m between attempts.
+          delays=(30 120 480)
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
             if twigpine mirror "$SOURCE" --description "Mirror of github.com/${{ inputs.repo_slug }}"; then
               echo "mirrored '$REPO_NAME' to Twigpine"
               exit 0
             fi
-            echo "attempt $attempt failed; backing off"
-            sleep 60
+            if [ "$attempt" -lt 3 ]; then
+              wait=${delays[$((attempt-1))]}
+              echo "attempt $attempt failed; retrying in ${wait}s"
+              sleep "$wait"
+            fi
+            attempt=$((attempt+1))
           done
-          echo "::error::Twigpine mirror failed after 3 attempts (rate limit?); re-run the workflow later"
+          echo "::error::Twigpine mirror failed after 3 attempts (30s/2m/8m backoff); re-run the workflow later"
           exit 1
