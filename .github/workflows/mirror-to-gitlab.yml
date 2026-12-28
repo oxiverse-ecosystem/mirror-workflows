@@ -79,8 +79,10 @@ jobs:
           npm install -g @twigpine/cli@0.9.1 >/dev/null
           mkdir -p ~/.twigpine
           # Secrets may carry literal \n / CRLF; Twigpine needs a clean PEM.
-          printf '%b' "$TWIGPINE_IDENTITY" | tr -d '' > raw.pem
-          echo "identity bytes: $(wc -c < raw.pem) lines: $(wc -l < raw.pem)"
+          printf '%b' "$TWIGPINE_IDENTITY" | tr -d '
+' > raw.pem
+          wc -c raw.pem
+          wc -l raw.pem
           grep -o 'BEGIN [A-Z0-9 ]*KEY' raw.pem | sort -u | head -5 || true
           awk '/-----BEGIN /{f=1} f{print} /-----END /{f=0; exit}' raw.pem > identity.pem
           if grep -q 'BEGIN OPENSSH PRIVATE KEY' identity.pem; then
