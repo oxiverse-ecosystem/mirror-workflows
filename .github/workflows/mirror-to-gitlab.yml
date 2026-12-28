@@ -78,11 +78,9 @@ jobs:
           export TWIGPINE_NODE=https://node.twigpine.com
           npm install -g @twigpine/cli@0.9.1 >/dev/null
           mkdir -p ~/.twigpine
-          # Secrets may carry literal 
- / CRLF; Twigpine needs a clean PEM.
+          # Secrets may carry literal \n / CRLF; Twigpine needs a clean PEM.
           printf '%b' "$TWIGPINE_IDENTITY" > ~/.twigpine/identity.pem
-          printf '
-' >> ~/.twigpine/identity.pem
+          printf '\n' >> ~/.twigpine/identity.pem
           # Twigpine identities are PKCS#8; convert OpenSSH/PKCS#1 on the fly.
           if grep -q 'BEGIN OPENSSH PRIVATE KEY' ~/.twigpine/identity.pem; then
             ssh-keygen -p -m PKCS8 -f ~/.twigpine/identity.pem >/dev/null
