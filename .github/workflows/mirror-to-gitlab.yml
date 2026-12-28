@@ -90,7 +90,8 @@ jobs:
             openssl pkcs8 -topk8 -nocrypt -in identity.pem -out identity.pkcs8.pem
             mv identity.pkcs8.pem identity.pem
           fi
-          chmod 600 identity.pem
+          cp identity.pem ~/.twigpine/identity.pem
+          chmod 600 identity.pem ~/.twigpine/identity.pem
           printf '%s\n' "$TWIGPINE_UCAN" > ~/.twigpine/ucan.json
           chmod 600 ~/.twigpine/identity.pem ~/.twigpine/ucan.json
           openssl pkey -in identity.pem -pubout >/dev/null 2>&1 && echo "openssl parses PEM" || echo "openssl CANNOT parse PEM"
