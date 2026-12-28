@@ -19,6 +19,8 @@ on:
     secrets:
       GITLAB_MIRROR_SSH_KEY:
         required: true
+      GH_TOKEN:
+        required: true
 
 jobs:
   mirror:
@@ -29,7 +31,7 @@ jobs:
       - name: Push mirror to GitLab
         env:
           GITLAB_SSH_KEY: ${{ secrets.GITLAB_MIRROR_SSH_KEY }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
           REPO_NAME: ${{ inputs.repo_name }}
           GITLAB_GROUP: ${{ inputs.gitlab_group }}
         run: |
